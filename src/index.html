@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Agenda de talleres, muestra interactiva de Bootstrap.">
+  <title>Agenda de talleres · Cuaderno local</title>
+  <link rel="stylesheet" href="./bootstrap.min.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./bootstrap.bundle.min.js" defer></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="visually-hidden-focusable skip" href="#agenda">Saltar a la agenda</a>
+  <main class="container agenda-shell" id="agenda">
+    <header class="masthead mb-3">
+      <div class="row g-0 align-items-stretch">
+        <div class="col-sm-8 masthead-content">
+          <p class="eyebrow mb-1">Demo · Datos ficticios</p>
+          <h1 class="mb-1">Agenda de talleres</h1>
+          <p class="mb-0 masthead-copy">Elige un día y reserva una plaza de prueba.</p>
+        </div>
+        <div class="col-sm-4 calendar-art" aria-hidden="true">
+          <div class="calendar-date"><span>ABRIL</span><strong>07–11</strong><small>MIÉ A DOM · 2027</small></div>
+        </div>
+      </div>
+    </header>
+
+    <section class="week mb-3" aria-labelledby="week-title">
+      <div class="week-top mb-2">
+        <div>
+          <h2 class="h6 mb-0" id="week-title">7–11 de abril de 2027</h2>
+          <small class="text-body-secondary">Horario de Canarias</small>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="toggle-bookings" aria-expanded="false" aria-controls="bookings-overview"><span id="bookings-label">Mis reservas</span> <span class="badge rounded-pill category" id="booking-total">0</span></button>
+      </div>
+      <div class="row row-cols-5 g-2" id="day-buttons" aria-label="Elegir día"></div>
+      <section id="bookings-overview" class="bookings-board mt-2 p-3" aria-label="Mis reservas" hidden>
+        <p id="no-bookings" class="small text-body-secondary mb-0">Todavía no tienes reservas en este navegador.</p>
+        <ul id="my-bookings" class="list-unstyled vstack gap-2 mb-0"></ul>
+      </section>
+    </section>
+    <section aria-labelledby="selected-day">
+      <div class="agenda-toolbar mb-2">
+        <h2 class="h3 mb-0" id="selected-day">Miércoles 7 de abril</h2>
+        <label class="filter-label">
+          <span class="visually-hidden">Categoría</span>
+          <select class="form-select form-select-sm" id="category">
+            <option value="Todas">Todas las categorías</option><option>Oficios</option><option>Ilustración</option><option>Fotografía</option>
+          </select>
+        </label>
+      </div>
+      <p class="visually-hidden" id="announce" role="status"></p>
+      <div class="alert alert-warning d-none" id="storage-warning" role="alert"></div>
+      <div class="vstack gap-2" id="sessions"></div>
+    </section>
+
+    <footer class="border-top mt-3 pt-2 small text-body-secondary d-flex flex-wrap justify-content-between gap-2">
+      <span>Talleres, plazas y nombres ficticios. Las reservas solo existen en este navegador.</span><span>Prototipo con Bootstrap</span>
+    </footer>
+  </main>
+
+  <aside class="offcanvas offcanvas-end" tabindex="-1" id="session-panel" aria-labelledby="panel-title">
+    <div class="offcanvas-header border-bottom">
+      <div><p class="eyebrow mb-1">Ficha de la sesión</p><h2 class="h4 offcanvas-title" id="panel-title"></h2></div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+    </div>
+    <div class="offcanvas-body">
+      <p id="panel-meta" class="text-body-secondary small"></p>
+      <p id="panel-description"></p>
+      <h3 class="h6 mt-4">Ocupación</h3>
+      <div class="progress" id="panel-progress" role="progressbar" aria-label="Ocupación de la sesión" aria-valuemin="0"><div class="progress-bar"></div></div>
+      <p id="panel-count" class="mt-2 mb-4 small"></p>
+      <form id="reserve-form" class="border rounded-3 p-3 mt-3" hidden autocomplete="off">
+        <h3 class="h6">Confirmar plaza de prueba</h3>
+        <label for="guest-name" class="form-label">Nombre ficticio</label>
+        <input id="guest-name" class="form-control" type="text" placeholder="Ej.: Luna García" maxlength="60" required aria-describedby="guest-help">
+        <p id="guest-help" class="form-text mb-3">Usa un nombre inventado. Se guarda solo en este navegador.</p>
+      </form>
+      <section id="receipt" class="ticket p-3 mt-3" aria-labelledby="receipt-title" hidden>
+        <p class="eyebrow mb-2">Entrada de prueba · 1 plaza</p>
+        <h3 id="receipt-title" class="h6" tabindex="-1">Comprobante de reserva</h3>
+        <p id="receipt-session" class="ticket-session mb-1"></p>
+        <p id="receipt-summary" class="small mb-3"></p>
+        <label for="receipt-code" class="form-label">Código para cancelar</label>
+        <input id="receipt-code" class="form-control font-monospace mb-2" readonly>
+        <p class="form-text">Guárdalo: no se puede recuperar desde la agenda.</p>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="copy-code" class="btn btn-sm btn-outline-primary">Copiar código</button>
+          <button type="button" id="download-receipt" class="btn btn-sm btn-outline-primary">Descargar comprobante</button>
+        </div>
+        <p class="small mb-0" id="receipt-status" role="status"></p>
+      </section>
+      <section id="manage" class="border rounded-3 p-3 mt-3" aria-labelledby="manage-title" hidden>
+        <h3 id="manage-title" class="h6" tabindex="-1">Reservas de este navegador</h3>
+        <ul id="booking-names" class="small ps-3 mb-2"></ul>
+        <p id="booking-empty" class="small text-body-secondary mb-2" hidden>Todavía no hay reservas tuyas en esta sesión.</p>
+        <p class="small text-body-secondary">Las plazas de ejemplo no se pueden cancelar.</p>
+        <form id="cancel-form" autocomplete="off">
+          <label for="cancel-code" class="form-label">Código del comprobante</label>
+          <input id="cancel-code" class="form-control font-monospace mb-3" type="text" spellcheck="false" maxlength="60" required>
+          <button type="submit" class="btn btn-primary">Cancelar mi reserva</button>
+        </form>
+      </section>
+      <p role="status" id="panel-status" class="mt-3 small"></p>
+    </div>
+    <div class="panel-actions" aria-label="Acciones de la sesión">
+      <button type="button" id="cancel" class="btn btn-outline-secondary">Ver y cancelar reservas</button>
+      <button type="button" id="reserve" class="btn btn-primary">Reservar una plaza</button>
+      <button type="button" class="btn btn-outline-secondary" id="dismiss-reserve" hidden>Volver</button>
+      <button type="submit" form="reserve-form" class="btn btn-primary" id="confirm-reserve" hidden>Confirmar reserva</button>
+    </div>
+  </aside>
+</body>
+</html>

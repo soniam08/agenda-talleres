@@ -1,0 +1,17 @@
+{
+  "name": "agenda-de-talleres",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "test": "tsc && node --test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "bootstrap": "5.3.8"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
+  }
+}
