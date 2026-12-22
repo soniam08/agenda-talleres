@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessions, filterSessions, readBookings, used, addBooking, cancelBooking, codeFingerprint } from '../dist/schedule.js';
+import { sessions, filterSessions, readBookings, refreshBookingState, used, addBooking, cancelBooking, codeFingerprint } from '../dist/schedule.js';
 const workshop = sessions[0];
 const first = 'a'.repeat(64);
 const second = 'b'.repeat(64);
@@ -43,4 +43,24 @@ test('la semana tiene sesiones variadas en orden cronológico y aforos coherente
     assert.equal(new Set(daily.map(session => session.category)).size, 3);
     assert.ok(daily.every(({ booked, capacity }) => booked >= 0 && booked <= capacity));
   }
+});
+
+test('sincroniza las plazas de otra pestaña y recupera el aforo cuando se cancela', () => {
+  const one = addBooking(workshop, {}, 'Luna', first);
+  const updated = refreshBookingState(() => JSON.stringify(one), {});
+  assert.equal(updated.usable, true);
+  assert.equal(used(workshop, updated.bookings), workshop.booked + 1);
+  const cancelled = cancelBooking(workshop, updated.bookings, first);
+  const refreshed = refreshBookingState(() => JSON.stringify(cancelled), updated.bookings);
+  assert.equal(used(workshop, refreshed.bookings), workshop.booked);
+  assert.deepEqual(refreshBookingState(() => null, updated.bookings), { bookings: {}, usable: true });
+});
+
+test('conserva el último estado válido si no se puede leer localStorage y permite recuperarse', () => {
+  const previous = addBooking(workshop, {}, 'Luna', first);
+  const invalid = refreshBookingState(() => '{incompleto', previous);
+  assert.equal(invalid.bookings, previous);
+  assert.equal(invalid.usable, false);
+  assert.deepEqual(refreshBookingState(() => { throw new Error('Storage disabled'); }, previous), invalid);
+  assert.deepEqual(refreshBookingState(() => JSON.stringify(previous), invalid.bookings), { bookings: previous, usable: true });
 });

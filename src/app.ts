@@ -1,4 +1,4 @@
-import { days, sessions, filterSessions, readBookings, used, addBooking, cancelBooking, codeFingerprint, storageKey } from './schedule.js';
+import { days, sessions, filterSessions, readBookings, refreshBookingState, used, addBooking, cancelBooking, codeFingerprint, storageKey } from './schedule.js';
 
 import type { Bookings, Session } from './schedule.js';
 import { downloadReceipt } from './receipt.js';
@@ -36,13 +36,17 @@ let returnFocus: HTMLElement | null = null;
 let currentReceipt: Receipt | null = null;
 let usable = true;
 
-try {
-  bookings = readBookings(localStorage.getItem(storageKey));
-} catch {
-  usable = false;
-  byId('storage-warning').textContent = 'No se pudieron leer las plazas guardadas. Se muestran los datos de ejemplo y no se sobrescribirá nada.';
-  byId('storage-warning').classList.remove('d-none');
+function refreshBookings(): void {
+  const state = refreshBookingState(() => localStorage.getItem(storageKey), bookings);
+  bookings = state.bookings;
+  usable = state.usable;
+  const warning = byId('storage-warning');
+  warning.classList.toggle('d-none', usable);
+  warning.textContent = usable
+    ? ''
+    : 'No se pudieron leer las plazas guardadas. Se muestra el último estado conocido y no se sobrescribirá nada.';
 }
+refreshBookings();
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -130,14 +134,18 @@ function renderBookingOverview(): void {
       `${date} · ${session.time} · ${entries.map(item => item.name).join(', ')}`));
     const manageButton = make('button', 'btn btn-sm btn-outline-primary', 'Gestionar');
     manageButton.type = 'button';
+    manageButton.dataset.session = session.id;
     manageButton.setAttribute('aria-label', `Gestionar reservas: ${session.title}`);
     manageButton.addEventListener('click', () => openSession(session, manageButton, true));
     row.append(info, manageButton);
     overviewList.append(row);
   }
   byId('booking-total').textContent = String(total);
-  byId('no-bookings').hidden = total > 0;
-  if (!usable) byId('no-bookings').textContent = 'No se pudieron leer las reservas guardadas.';
+  const emptyMessage = byId('no-bookings');
+  emptyMessage.hidden = usable && total > 0;
+  emptyMessage.textContent = usable
+    ? 'Todavía no tienes reservas en este navegador.'
+    : 'No se pudieron leer las reservas guardadas.';
 }
 bookingToggle.addEventListener('click', () => {
   bookingOverview.hidden = !bookingOverview.hidden;
@@ -210,7 +218,7 @@ form.addEventListener('submit', async event => {
   try {
     const code = crypto.randomUUID().toUpperCase();
     const fingerprint = await codeFingerprint(code);
-    if (selected !== session || form.hidden) return;
+    if (selected !== session || form.hidden || !usable) return;
     if (!applyChange(current => addBooking(session, current, name, fingerprint))) {
       panelStatus.textContent = 'Ya no quedan plazas disponibles en esta sesión.';
       return;
@@ -263,7 +271,7 @@ cancelForm.addEventListener('submit', async event => {
   submit.disabled = true;
   try {
     const fingerprint = await codeFingerprint(byId<HTMLInputElement>('cancel-code').value);
-    if (selected !== session || manage.hidden) return;
+    if (selected !== session || manage.hidden || !usable) return;
     if (!applyChange(current => cancelBooking(session, current, fingerprint))) {
       panelStatus.textContent = 'El código no coincide con ninguna reserva de esta sesión.';
       return;
@@ -292,6 +300,37 @@ drawer.addEventListener('hidden.bs.offcanvas', () => {
   (returnFocus?.isConnected ? returnFocus : replacement ?? (!bookingOverview.hidden ? bookingToggle : category)).focus();
   selected = null;
   returnFocus = null;
+});
+// La actualización de localStorage se recibe solo en las demás pestañas.
+window.addEventListener('storage', event => {
+  if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null)) return;
+
+  const active = document.activeElement;
+  const container = active && list.contains(active) ? list
+    : active && bookingOverview.contains(active) ? bookingOverview : null;
+  const focusedSession = active instanceof HTMLButtonElement ? active.dataset.session : undefined;
+
+  const wasUsable = usable;
+  refreshBookings();
+  renderPanel();
+  renderList();
+  renderBookingOverview();
+
+  if (selected && !form.hidden && (!usable || used(selected, bookings) >= selected.capacity)) {
+    closeForm(true);
+    panelStatus.textContent = usable
+      ? 'Otra pestaña ha ocupado la última plaza disponible.'
+      : 'No se pudieron leer las reservas. Vuelve a intentarlo cuando se recuperen.';
+  } else if (selected && !usable) {
+    panelStatus.textContent = 'No se pudieron leer las reservas. No se modificarán los datos.';
+  } else if (selected && !wasUsable) {
+    panelStatus.textContent = 'Reservas actualizadas.';
+  }
+  if (container && focusedSession) {
+    const replacement = [...container.querySelectorAll('button')]
+      .find(button => button.dataset.session === focusedSession);
+    (replacement ?? (container === list ? category : bookingToggle)).focus();
+  }
 });
 renderDays();
 renderList();

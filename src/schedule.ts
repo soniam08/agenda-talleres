@@ -64,6 +64,15 @@ export function readBookings(text: string | null): Bookings {
   }
   return result;
 }
+export function refreshBookingState(read: () => string | null, previous: Bookings): { bookings: Bookings; usable: boolean } {
+  try {
+    return { bookings: readBookings(read()), usable: true };
+  } catch {
+    // Conservamos los datos válidos al recibir un estado ilegible.
+    return { bookings: previous, usable: false };
+  }
+}
+
 function isBooking(entry: unknown): entry is Booking {
   return typeof entry === 'object' && entry !== null && 'name' in entry && validName(entry.name)
     && 'fingerprint' in entry && typeof entry.fingerprint === 'string' && fingerprintPattern.test(entry.fingerprint);
